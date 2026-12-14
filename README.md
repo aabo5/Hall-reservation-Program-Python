@@ -1,114 +1,130 @@
-# Conference Hall Reservation System
+# Grand Hall — Conference Hall Reservation System
 
-A desktop application for managing conference hall bookings, built with Python and PySide6 (Qt for Python). This was a university project for a Data Engineering course.
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue) ![PySide6](https://img.shields.io/badge/PySide6-Qt%206-green) ![Database](https://img.shields.io/badge/SQLite-local-lightgrey) ![License](https://img.shields.io/badge/License-MIT-yellow)
 
-## What It Does
+A desktop app for booking conference halls: browse halls with capacity and hourly rates, pick a date and time, see the total instantly, pay, and manage everything from one window. Built with **Python + PySide6 + SQLite** — no server, the database is a single local file created on first run.
 
-The application lets users sign up, log in, browse available halls, and make reservations. Admin users can manage halls, view all reservations across users, and check payment transactions. The interface is a multi-window desktop GUI built with Qt Designer `.ui` files.
+![Dashboard with hall catalogue](docs/screenshots/02-dashboard.png)
 
 ## Features
 
-- User registration and login (with admin role support)
-- Hall browsing with capacity and hourly pricing
-- Make a reservation by picking a hall, date, and duration
-- Automatic price calculation based on duration and hall rate
-- Payment confirmation flow with transaction logging
-- View and manage your own reservations (edit date, delete)
-- Admin panel for managing halls (add, edit, delete)
-- Admin panel for viewing and canceling any reservation
-- Admin panel for viewing all payment transactions
-- SQLite database for local data persistence
+**For members**
+- Sign up / log in (separate admin sign-in tab)
+- Dashboard with your upcoming bookings, total spent, next booking, and a hall catalogue you can book from in one click
+- Booking flow with live price (`rate × hours`), already-booked slots for the day shown before you commit, and opening-hours checks (08:00–22:00)
+- Payment by card (validated: 16-digit number, future expiry, CVV) or cash at desk, with a confirmation screen and booking reference
+- My Reservations: search, reschedule (date / start / duration), or cancel — with double-booking protection on every change
 
-## Technologies
+**For admins**
+- Admin console with three tabs: **Halls** (add / edit / delete with location and description), **All reservations** (search, filter by status, cancel or reschedule anyone's booking), **Transactions** (all payments, total revenue, CSV export)
+- A hall can't be deleted while it still has upcoming bookings
 
-- Python 3.13
-- PySide6 (Qt 6.9)
-- SQLite3
-- Qt Designer (for UI layout files)
+**Under the hood**
+- Passwords stored as salted PBKDF2 hashes (older plaintext databases are migrated and upgraded automatically)
+- Overlap detection: the same hall can't be double-booked on the same day
+- SQLite schema migrations and first-run demo data, so the app is explorable the moment it launches
 
-## How It Works
+## Screenshots
 
-The application uses a simple layered structure:
+| Login | New booking |
+|---|---|
+| ![Login screen](docs/screenshots/01-login.png) | ![New booking](docs/screenshots/03-booking.png) |
 
-- `main.py` is the entry point. It creates the main window and contains all the business logic for authentication, reservations, payments, and table population.
-- `window_manager.py` handles creating and showing/hiding the different windows. It imports the auto-generated UI classes from the `gui/` folder.
-- `db_manegar.py` is the database layer. It manages four tables: accounts, halls, reservations, and transactions. All SQL queries are in this file.
-- `gui/` contains the auto-generated Python files from Qt Designer `.ui` files. Each file defines the layout for one window.
-- `UI/` contains the original `.ui` XML files edited in Qt Designer.
+| Payment | Confirmation |
+|---|---|
+| ![Payment](docs/screenshots/04-payment.png) | ![Payment confirmation](docs/screenshots/05-confirmation.png) |
 
-The flow is straightforward: a user logs in, the app checks if they are an admin or regular user, and shows the appropriate main page. From there they navigate to sub-pages for reservations, hall management, etc. Each sub-page is a separate `QDialog` window.
+| My reservations | Admin console |
+|---|---|
+| ![My reservations](docs/screenshots/06-my-reservations.png) | ![Admin console — halls](docs/screenshots/07-admin-halls.png) |
 
-## Setup
+| Admin transactions |
+|---|
+| ![Admin transactions](docs/screenshots/08-admin-transactions.png) |
 
-1. Make sure you have Python 3.10 or newer installed.
-2. Install the required package:
+> Screenshots are generated from the real app with demo data — re-run `python scripts/capture_screenshots.py` after UI changes.
 
-   ```
-   pip install PySide6
-   ```
+## Quick start
 
-3. From the project root, run:
+```bash
+pip install -r requirements.txt
+python src/main.py
+```
 
-   ```
-   python src/main.py
-   ```
+Requires Python 3.10+. On first run the app creates `src/database.db`, seeds three sample halls, and creates two demo accounts:
 
-   The database file (`database.db`) will be created automatically on first run.
+| Username | Password | Role |
+|---|---|---|
+| `demo` | `Demo@123` | Member |
+| `admin` | `Admin@123` | Administrator |
 
-## How to Test
+Change or delete these before sharing a real database. Anybody can also self-register from the Sign up tab (optionally as admin, for this coursework setup).
 
-There is no automated test suite. To test manually:
+### Try the payment flow
 
-1. Run the application.
-2. Sign up as a regular user.
-3. Log in and try making a reservation.
-4. Sign up with the admin radio button checked to create an admin account.
-5. Log in as admin and test hall management and reservation oversight.
+Use the demo card `4242 4242 4242 4242`, any future expiry (e.g. `12/28`), and any 3-digit CVV — or choose **Cash at desk**.
 
-## Project Structure
+## How booking rules work
+
+- Halls are open **08:00–22:00**; a booking must start and end inside those hours and can't be in the past.
+- Two **Confirmed** bookings for the same hall and date can't overlap in time. The booking page lists the day's booked slots, and the same check runs again at payment and on reschedule.
+- Cancelling sets status to `Canceled` (the record stays for history) and frees the slot.
+- Total = hall price per hour × duration. Payment creates a transaction row and a reference like `GH-000003`.
+
+## Project structure
 
 ```
 .
 ├── src/
-│   ├── main.py              # Application entry point and business logic
-│   ├── window_manager.py    # Window creation and navigation
-│   ├── db_manegar.py        # Database manager (SQLite)
-│   ├── gui/                 # Auto-generated UI classes from Qt Designer
-│   │   ├── Login.py
-│   │   ├── Signup.py
-│   │   ├── MainPage.py
-│   │   ├── AdminLogin.py
-│   │   ├── AdminMainPage.py
-│   │   ├── MakeReservation.py
-│   │   ├── ViewReservations.py
-│   │   ├── ManageHall.py
-│   │   ├── ManageReservations.py
-│   │   ├── PaymentPage.py
-│   │   └── PaymentTransactions.py
-│   └── UI/                  # Qt Designer .ui files (source layouts)
-├── docs/                    # Documentation and diagrams
-├── .gitignore
+│   ├── main.py               # Entry point
+│   ├── app_window.py         # Main window: auth screen + sidebar shell, all handlers
+│   ├── db_manager.py         # SQLite layer: accounts, halls, reservations, transactions
+│   ├── theme.py              # Design tokens + shared stylesheet
+│   └── pages/
+│       ├── auth_page.py      # Login / admin login / sign-up
+│       ├── dashboard_page.py # Stats + hall catalogue
+│       ├── booking_page.py   # New booking with live price and booked slots
+│       ├── payment_page.py   # Card validation + confirmation
+│       ├── my_reservations_page.py
+│       ├── admin_page.py     # Halls / reservations / transactions tabs
+│       └── dialogs.py        # Hall form + reschedule dialogs
+├── docs/
+│   ├── architecture.md       # Diagrams and schema
+│   └── screenshots/          # README images (generated)
+├── scripts/
+│   └── capture_screenshots.py
+├── requirements.txt
 └── README.md
 ```
 
-## Screenshots
+The UI is defined in code with Qt layouts (no `.ui` files), styled from the single theme in `src/theme.py`. See [docs/architecture.md](docs/architecture.md) for the system flow and database schema.
 
-The following screenshots would be useful for understanding the UI:
+## Database schema
 
-1. **Login screen** -- shows the main login form with username/password fields and buttons for admin login and signup
-2. **Signup screen** -- shows the registration form with the admin radio button option
-3. **User main page** -- shows the two options: Make Reservation and View Reservations
-4. **Make Reservation page** -- shows the hall dropdown, date picker, and duration spinner
-5. **Payment page** -- shows the reservation summary and pay button
-6. **Admin main page** -- shows the three admin options: Manage Halls, View All Reservations, View Transactions
-7. **Manage Halls page** -- shows the halls table with add/edit/delete buttons
+| Table | Columns |
+|---|---|
+| `accounts` | `id`, `username` (unique), `password` (PBKDF2 hash), `is_admin` |
+| `halls` | `id`, `name`, `capacity`, `price_per_hour`, `location`, `description` |
+| `reservations` | `id`, `user_id` → accounts, `hall_id` → halls, `date`, `start_time`, `duration`, `status` |
+| `transactions` | `id`, `user_id` → accounts, `reservation_id` → reservations, `amount`, `date` |
 
-## Future Improvements
+Databases created by the original version are upgraded in place (new columns added, plaintext passwords re-hashed on next login).
 
-- Add input validation (e.g., prevent past dates, check for overlapping reservations)
-- Add a search or filter option for reservations
-- Improve the database class to use context managers for connections
-- Add proper password hashing instead of storing plaintext
-- Add a "forgot password" flow
-- Support editing more reservation fields (not just the date)
-- Add export to CSV for transactions
+## Development
+
+```bash
+python src/main.py                        # run the app
+python scripts/capture_screenshots.py     # regenerate docs/screenshots/*.png
+pip install -r requirements.txt           # PySide6
+```
+
+## Roadmap
+
+- [ ] Start-time editing and duration in My Reservations detail view
+- [ ] Calendar view of a hall's month availability
+- [ ] Email/order summary export for a booking
+- [ ] Stronger admin provisioning (invites instead of self-signup as admin)
+
+## License
+
+MIT — see [LICENSE](LICENSE).

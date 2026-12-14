@@ -1,6 +1,20 @@
+# Python
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Local database (created on first run, seeded with demo data)
+*.db
+
+# Build artefacts
+dist/
+build/
+
+# Editors / OS
+.idea/
+.vscode/
+.claude/
 .DS_Store
 Thumbs.db
-*.db

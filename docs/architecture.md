@@ -4,23 +4,29 @@
 
 ```mermaid
 flowchart TD
-    A[main.py] --> B[window_manager.py]
-    A --> C[db_manegar.py]
-    B --> D[gui/ - UI Classes]
-    C --> E[(SQLite database.db)]
-
-    subgraph User Flow
-        F[Login/Signup] --> G{Admin?}
-        G -->|Yes| H[Admin Main Page]
-        G -->|No| I[User Main Page]
-        H --> J[Manage Halls]
-        H --> K[View All Reservations]
-        H --> L[View Transactions]
-        I --> M[Make Reservation]
-        I --> N[View My Reservations]
-        M --> O[Payment Page]
-    end
+    A[src/main.py] --> B[src/app_window.py\nAppWindow]
+    B --> C[src/pages/*.py\nAuth · Dashboard · Booking\nPayment · Reservations · Admin]
+    B --> D[db_manager.DatabaseManager]
+    D --> E[(SQLite src/database.db)]
+    C --> F[src/theme.py\nshared stylesheet]
 ```
+
+The app is one `QMainWindow`. Before login it shows the auth screen
+(user login, admin login, sign-up — one page with a mode toggle).
+After login the same window shows a sidebar shell with a stacked set
+of pages. There is no `.ui` XML anymore: every screen is built with
+Qt layouts in code and styled from `theme.py`.
+
+## Booking Rules
+
+Enforced in `db_manager.py` (`_validate_slot` + `_conflict`) and again
+in the UI:
+
+- Date must be today or later; bookings must fit inside 08:00–22:00.
+- Two `Confirmed` reservations for the same hall and date may not
+  overlap in `[start, start + duration)`.
+- Rescheduling excludes the reservation being moved from the check.
+- A hall with upcoming confirmed bookings cannot be deleted.
 
 ## Database Schema
 
@@ -28,8 +34,8 @@ flowchart TD
 erDiagram
     accounts {
         int id PK
-        string username
-        string password
+        string username UK
+        string password "PBKDF2 hash"
         boolean is_admin
     }
     halls {
@@ -37,12 +43,15 @@ erDiagram
         string name
         int capacity
         float price_per_hour
+        string location
+        string description
     }
     reservations {
         int id PK
         int user_id FK
         int hall_id FK
         string date
+        string start_time
         int duration
         string status
     }
@@ -59,12 +68,24 @@ erDiagram
     reservations ||--o{ transactions : "recorded in"
 ```
 
+Older databases (created by the original version) are migrated in
+`DatabaseManager._migrate()`: missing `location`, `description` and
+`start_time` columns are added, and plaintext passwords are re-hashed
+with PBKDF2 on the next successful login.
+
 ## File Roles
 
 | File | Purpose |
 |---|---|
-| `main.py` | Entry point. Contains all business logic: login, signup, reservations, payments, table population. |
-| `window_manager.py` | Creates all windows, wires button signals to handlers, manages navigation between pages. |
-| `db_manegar.py` | Handles all database operations. Creates tables on init, provides CRUD methods for accounts, halls, reservations, and transactions. |
-| `gui/*.py` | Auto-generated from Qt Designer `.ui` files. Each file defines the widget layout for one window. |
-| `UI/*.ui` | Qt Designer XML files. These are the source files for the GUI layouts. |
+| `src/main.py` | Entry point: QApplication, Fusion style, theme, shows `AppWindow`. |
+| `src/app_window.py` | Main window: auth stack + sidebar shell, navigation, login/signup/logout, booking→payment flow, admin actions. |
+| `src/db_manager.py` | All SQL: accounts (hashed passwords), halls, reservations (overlap checks), transactions, stats, seeding, migrations. |
+| `src/theme.py` | Palette tokens and the shared QSS stylesheet (limestone / walnut / brass). |
+| `src/pages/auth_page.py` | Sign-in screen: venue panel + form card (user / admin / sign-up modes). |
+| `src/pages/dashboard_page.py` | Greeting, stats cards, hall catalogue with Book buttons. |
+| `src/pages/booking_page.py` | Hall/date/start/duration form, live total, booked-slots list. |
+| `src/pages/payment_page.py` | Summary, card validation/formatting, processing + confirmation views. |
+| `src/pages/my_reservations_page.py` | Own bookings table with search, reschedule, cancel. |
+| `src/pages/admin_page.py` | Tabs: halls CRUD, all reservations, transactions + CSV export. |
+| `src/pages/dialogs.py` | Hall form dialog and reschedule dialog. |
+| `scripts/capture_screenshots.py` | Drives the real app with demo data and regenerates `docs/screenshots/`. |
